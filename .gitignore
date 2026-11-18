@@ -1,0 +1,20 @@
+# Allow-list: only the kit is tracked. Personal notes, device reports, keys, the SDK,
+# third-party images and clones stay local by default.
+/*
+!/.gitignore
+!/README.md
+!/mirrors.conf.example
+!/apps/
+!/docs/
+!/scripts/
+!/tools/
+
+# Inside allowed folders: experiments, third-party material and generated files stay local.
+/apps/thermal/
+/apps/HANDOFF.md
+/docs/images/
+/tools/android-sdk/
+/tools/ko_versions.py
+__pycache__/
+*.pyc
+.DS_Store

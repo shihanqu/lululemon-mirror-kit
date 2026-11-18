@@ -1,0 +1,4 @@
+# Copy to mirrors.conf (which is git-ignored) and list your mirrors: <name> <ip>
+# Then: MIRROR=hall apps/mirrorctl.sh status   (or MIRROR_HOST=<ip> ...)
+hall 192.168.1.50
+default 192.168.1.50
