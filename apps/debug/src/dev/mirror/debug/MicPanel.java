@@ -66,8 +66,8 @@ final class MicPanel extends FrameLayout {
     private long holdUntil;
 
     interface LoudListener {
-        /** Returns how long the triggered sound plays, in ms (0 if nothing played). */
-        long onLoud(float rmsDb);
+        /** Called with the peak level that crossed the trigger. Returns how long the sound plays, in ms (0 if none). */
+        long onLoud(float peakDb);
     }
 
     volatile LoudListener loudListener;
@@ -184,7 +184,8 @@ final class MicPanel extends FrameLayout {
      * it); the live level is the meter bar, which is part of the waveform layer.
      */
     void refreshText() {
-        String s = String.format(Locale.US, "MIC %d Hz  RMS %6.1f dBFS  peak %6.1f  %s", sampleRate, rmsDb, holdPeakDb, status);
+        String s = String.format(Locale.US, "MIC %d Hz  RMS %6.1f dBFS  peak %6.1f  (trigger %s)  %s", sampleRate, rmsDb, holdPeakDb,
+                triggerOn ? String.format(Locale.US, "%.0f", triggerDb) : "off", status);
         if (!s.equals(lastLabel)) {
             lastLabel = s;
             label.setText(s);
@@ -301,9 +302,12 @@ final class MicPanel extends FrameLayout {
                         holdUntil = now + 1500;
                     }
                     LoudListener ll = loudListener;
-                    if (triggerOn && ll != null && rmsDb > triggerDb && now - lastTrigger >= cooldownMs && now >= mutedUntil) {
+                    // The trigger compares the PEAK, the same number shown on screen. (It used to compare the 20 ms
+                    // average, which for a clap sits about 9 dB under its peak, so a clap peaking at -0.5 dBFS
+                    // never reached a -6 threshold.)
+                    if (triggerOn && ll != null && peakDb > triggerDb && now - lastTrigger >= cooldownMs && now >= mutedUntil) {
                         lastTrigger = now;
-                        long ms = ll.onLoud(rmsDb);
+                        long ms = ll.onLoud(peakDb);
                         mutedUntil = now + ms + 400; // don't let the speaker re-trigger the mic
                     }
                 }
@@ -335,7 +339,8 @@ final class MicPanel extends FrameLayout {
     }
 
     private int meterColor() {
-        return rmsDb > -6 ? 0xFFFF5252 : rmsDb > triggerDb ? 0xFFFFC145 : WAVE;
+        // Follows the held peak: yellow once it is above the trigger level, red when it is about to clip.
+        return holdPeakDb > -1 ? 0xFFFF5252 : holdPeakDb > triggerDb ? 0xFFFFC145 : WAVE;
     }
 
     /**

@@ -48,7 +48,7 @@ final class Config {
             d.put("sleepBootGraceSec", 300.0); // no auto-sleep this soon after the app starts
             d.put("sleepPauseOnUsb", true);    // never auto-sleep while a computer is on the USB port
             d.put("soundTrigger", true);    // play a demo sound when the mic hears something loud
-            d.put("triggerDb", -6.0);       // RMS dBFS; also where the level meter turns yellow (owner: -20, then -10, were too sensitive)
+            d.put("triggerDb", -6.0);       // peak dBFS (the "peak" number on screen); the level meter turns yellow above it
             d.put("soundCooldownSec", 10.0);
             d.put("soundVolume", 0.7);
         } catch (Exception ignored) {

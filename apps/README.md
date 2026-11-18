@@ -15,7 +15,7 @@ There are two small Android 6 apps for a Qualcomm-board mirror running the commu
 5. PERFORMANCE: CPU load and clocks, temperatures, GPU, UI/camera fps, mic rate, memory, uptime.
 6. BENCHMARK: SHA-256 on 1 core and on all cores, memory copy, disk write/read. It runs at start and via `/bench`.
 
-**Demo sounds:** when the mic RMS goes above `triggerDb` (default −6 dBFS; −20 fired on normal speech and −10 was still too sensitive), the app plays one of five synthesized sounds on the speakers, at random. The five are laser zap, chime arpeggio, 8-bit power-up, sonar ping and UFO warble. It plays at most one every `soundCooldownSec` (10 s), and the mic is ignored while a sound plays.
+**Demo sounds:** when the mic's peak level goes above `triggerDb` (default −6 dBFS), the app plays one of five synthesized sounds on the speakers, at random. The five are laser zap, chime arpeggio, 8-bit power-up, sonar ping and UFO warble. It plays at most one every `soundCooldownSec` (10 s), and the mic is ignored while a sound plays. The trigger uses the same "peak" number the screen shows, and the mic label shows the trigger level next to it. (It first compared a 20 ms average, which for a clap sits about 9 dB under its peak: a clap peaking at −0.5 dBFS never reached −6.)
 
 **Presence:** camera motion, kept as light as possible (about 40 KB, no extra camera stream).
 - **How:** twice a second the camera layer's GPU pass also shrinks the frame to 48×64 and reads those 12 KB back. They're averaged in 4×4 blocks into a 12×16 brightness grid. It covers the full frame, not the on-screen crop.

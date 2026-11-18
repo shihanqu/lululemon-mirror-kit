@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         sounds.setVolume((float) cfg.optDouble("soundVolume", 0.7));
         mic.loudListener = rms -> {
             long ms = sounds.playRandom();
-            RingLog.add(String.format(Locale.US, "sound: triggered at %.1f dBFS RMS (threshold %s)", rms, cfg.optString("triggerDb")));
+            RingLog.add(String.format(Locale.US, "sound: triggered at peak %.1f dBFS (threshold %s)", rms, cfg.optString("triggerDb")));
             if (ms > 0) {
                 mic.banner = sounds.lastName + String.format(Locale.US, "  (heard %.0f dBFS)", rms);
                 mic.bannerUntil = android.os.SystemClock.elapsedRealtime() + Math.max(ms, 3000);
