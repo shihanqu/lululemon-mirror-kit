@@ -13,11 +13,12 @@ Independent project, not affiliated with lululemon, Mirror/Curiouser Products or
 - **Debug Home screen** (`apps/debug`), top to bottom:
   - camera preview (upright, full-width 4:3 crop of the sensor's widest mode)
   - live microphone waveform and level
+  - the camera (30 fps) and the waveform (up to 60 fps) each run on their own display layer, so the weak GPU isn't redrawing the whole screen for them
   - what's connected (Wi-Fi, latency, USB, Bluetooth, inputs)
   - what's attached (camera, audio devices, display, storage, RAM)
   - performance (CPU, temperatures, GPU, frame rates)
   - one-shot benchmarks
-- **Presence sensing:** camera motion at about 27 KB of memory, shown in the header.
+- **Presence sensing:** camera motion at about 40 KB of memory, shown in the header.
 - **Optional auto screen-off:** fully dark after N seconds without motion, woken again by motion. It pauses while USB is plugged in.
 - **Demo sounds:** five synthesized sounds, played when the mic hears something loud (rate-limited).
 - **Agent** (`apps/agent`), the device owner. It handles:

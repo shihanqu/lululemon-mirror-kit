@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     private static MiniHttp http;
     private static volatile MainActivity current;
     private static SoundBoard sounds;
+    private static Bench bench;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private HandlerThread statsThread;
@@ -62,7 +63,6 @@ public class MainActivity extends Activity {
     private JSONObject cfg;
     private CameraPanel camera;
     private MicPanel mic;
-    private Bench bench;
     private Presence presence;
     private Stats stats;
     private TextView header, left, right, footer;
@@ -101,15 +101,18 @@ public class MainActivity extends Activity {
                 | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
                 | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        // The root layout paints the whole window black; a window background would be a second full-screen fill.
+        getWindow().setBackgroundDrawable(null);
         cfg = Config.load(this);
-        bench = new Bench(this);
+        boolean firstStart = bench == null;
+        if (firstStart) bench = new Bench(this);
         if (sounds == null) {
             sounds = new SoundBoard();
             sounds.prepare();
         }
         buildUi();
         startHttp();
-        if (cfg.optBoolean("benchOnStart", true)) bench.run(8000);
+        if (firstStart && cfg.optBoolean("benchOnStart", true)) bench.run(8000);
         RingLog.add("debug: created v" + Secrets.VERSION_CODE);
     }
 
@@ -133,7 +136,8 @@ public class MainActivity extends Activity {
 
         camera = new CameraPanel(this);
         int rotDeg = getWindowManager().getDefaultDisplay().getRotation() * 90;
-        camera.configure(cfg, rotDeg, textPx);
+        long lookMs = Math.round(1000 / Math.max(0.1, cfg.optDouble("presenceHz", 2.0)));
+        camera.configure(cfg, rotDeg, textPx, lookMs);
         root.addView(camera, new LinearLayout.LayoutParams(-1, (int) (H * cfg.optDouble("camFraction", 0.40))));
 
         mic = new MicPanel(this);
@@ -145,6 +149,7 @@ public class MainActivity extends Activity {
             if (ms > 0) {
                 mic.banner = sounds.lastName + String.format(Locale.US, "  (heard %.0f dBFS)", rms);
                 mic.bannerUntil = android.os.SystemClock.elapsedRealtime() + Math.max(ms, 3000);
+                showBanner();
             }
             return ms;
         };
@@ -165,9 +170,32 @@ public class MainActivity extends Activity {
         root.addView(footer, new LinearLayout.LayoutParams(-1, -2));
 
         setContentView(root);
-        presence = new Presence(camera.texture);
+        presence = new Presence();
         presence.configure(cfg);
+        if (camera.glMode) {
+            final Presence pr = presence;
+            if (cfg.optBoolean("presenceEnabled", true)) {
+                camera.pixelListener = new CameraPanel.PixelListener() {
+                    @Override
+                    public void onPixels(java.nio.ByteBuffer rgba, int w, int h) {
+                        pr.onPixels(rgba, w, h);
+                    }
+                };
+            }
+        } else {
+            presence.setTexture(camera.texture);
+        }
         stats = new Stats(this, camera, mic, bench, sounds, presence);
+    }
+
+    /** The sound banner shouldn't wait for the next once-a-second text update. */
+    private void showBanner() {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                if (mic != null) mic.refreshText();
+            }
+        });
     }
 
     private TextView mono(int px) {
@@ -221,7 +249,12 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) immersive();
+        if (hasFocus) {
+            immersive();
+            // Two instances can overlap briefly at launch; whichever ends up on screen gets focus, so
+            // re-claim the endpoints here in case the other one cleared them in its onDestroy.
+            if (!isFinishing() && !isDestroyed()) current = this;
+        }
     }
 
     @Override
@@ -308,6 +341,9 @@ public class MainActivity extends Activity {
     }
 
     private void render(List<Stats.Section> sections) {
+        // Every text on screen changes here, once a second, so the window is redrawn once rather than 4-5 times.
+        camera.refreshLabel();
+        mic.refreshText();
         SpannableStringBuilder h = new SpannableStringBuilder();
         append(h, cfg.optString("name", "Mirror") + "  DEBUG", TITLE_COLOR, true);
         append(h, "   " + clock.format(new Date()), Color.WHITE, false);
@@ -315,7 +351,7 @@ public class MainActivity extends Activity {
             append(h, presence.present ? "   \u25CF PRESENT" : "   \u25CB nobody",
                     presence.present ? LEVEL_COLORS[Stats.GOOD] : LEVEL_COLORS[Stats.DIM], presence.present);
         }
-        header.setText(h);
+        setIfChanged(header, h);
 
         SpannableStringBuilder l = new SpannableStringBuilder(), r = new SpannableStringBuilder();
         for (int i = 0; i < sections.size(); i++) {
@@ -328,13 +364,24 @@ public class MainActivity extends Activity {
                 append(col, line.v + "\n", LEVEL_COLORS[line.level], false);
             }
         }
-        left.setText(l);
-        right.setText(r);
+        setIfChanged(left, l);
+        setIfChanged(right, r);
 
         SpannableStringBuilder f = new SpannableStringBuilder();
         append(f, "debug v" + Secrets.VERSION_CODE + "  :" + PORT + "   agent :8686 ", 0xFF6F7A80, false);
         append(f, agentOk ? "OK" : "DOWN", agentOk ? LEVEL_COLORS[Stats.GOOD] : LEVEL_COLORS[Stats.BAD], true);
-        footer.setText(f);
+        setIfChanged(footer, f);
+    }
+
+    /** setText builds a new text layout on the UI thread; skip it when nothing visible changed. */
+    private static void setIfChanged(TextView v, SpannableStringBuilder sb) {
+        ForegroundColorSpan[] spans = sb.getSpans(0, sb.length(), ForegroundColorSpan.class);
+        int sig = sb.toString().hashCode();
+        for (ForegroundColorSpan sp : spans) sig = sig * 31 + sp.getForegroundColor() + sb.getSpanStart(sp);
+        Object last = v.getTag();
+        if (last instanceof Integer && (Integer) last == sig && v.length() == sb.length()) return;
+        v.setTag(sig);
+        v.setText(sb);
     }
 
     private static void append(SpannableStringBuilder sb, String s, int color, boolean bold) {
@@ -377,7 +424,8 @@ public class MainActivity extends Activity {
                     a.ui.post(new Runnable() {
                         @Override
                         public void run() {
-                            a.recreate();
+                            MainActivity live = current != null ? current : a;
+                            if (!live.isFinishing() && !live.isDestroyed()) live.recreate();
                         }
                     });
                     return MiniHttp.Response.json(new JSONObject().put("ok", true).put("config", cfg).put("note", "screen restarting"));
@@ -391,6 +439,7 @@ public class MainActivity extends Activity {
                     a.mic.muteFor(ms);
                     a.mic.banner = sounds.lastName + "  (remote test)";
                     a.mic.bannerUntil = android.os.SystemClock.elapsedRealtime() + Math.max(ms, 3000);
+                    a.showBanner();
                 }
                 return MiniHttp.Response.json(new JSONObject().put("ok", ms > 0).put("sound", sounds.lastName).put("ms", ms)
                         .put("names", new org.json.JSONArray(java.util.Arrays.asList(SoundBoard.NAMES))));
@@ -407,7 +456,7 @@ public class MainActivity extends Activity {
                 a.ui.post(pt);
                 return MiniHttp.Response.text(200, pt.get(5, TimeUnit.SECONDS));
             case "/bench":
-                a.bench.run(0);
+                bench.run(0);
                 return MiniHttp.Response.json(new JSONObject().put("ok", true).put("note", "benchmark started; see /stats in ~30 s"));
             case "/screenshot":
                 byte[] img = a.screenshot("jpg".equals(r.param("format", "png")));
@@ -422,7 +471,7 @@ public class MainActivity extends Activity {
         return Config.load(a);
     }
 
-    /** Renders the screen (including the camera's TextureView content) to an image. */
+    /** Renders the screen, including the camera and waveform layers, to an image. */
     private byte[] screenshot(final boolean jpeg) throws Exception {
         FutureTask<Bitmap> task = new FutureTask<>(new Callable<Bitmap>() {
             @Override
@@ -432,28 +481,9 @@ public class MainActivity extends Activity {
                 Canvas c = new Canvas(bmp);
                 c.drawColor(Color.BLACK);
                 root.draw(c);
-                Bitmap cam = camera.snapshot();
-                if (cam != null) {
-                    int[] loc = new int[2];
-                    camera.texture.getLocationInWindow(loc);
-                    c.save();
-                    c.clipRect(loc[0], loc[1], loc[0] + camera.texture.getWidth(), loc[1] + camera.texture.getHeight());
-                    c.translate(loc[0], loc[1]);
-                    c.drawColor(Color.BLACK); // the glass shows black where the fitted preview doesn't reach
-                    if (cfg.optBoolean("shotApplyMatrix", false)) {
-                        Matrix m = camera.texture.getTransform(null);
-                        c.concat(m);
-                    }
-                    c.drawBitmap(cam, 0, 0, null);
-                    c.restore();
-                    int[] ol = new int[2];
-                    camera.overlay.getLocationInWindow(ol);
-                    c.save();
-                    c.translate(ol[0], ol[1]);
-                    camera.overlay.draw(c);
-                    c.restore();
-                    cam.recycle();
-                }
+                // Display layers (camera, waveform) can't be read back, so each panel redraws its own content.
+                camera.drawSnapshot(c, cfg.optBoolean("shotApplyMatrix", false));
+                mic.drawSnapshot(c);
                 return bmp;
             }
         });

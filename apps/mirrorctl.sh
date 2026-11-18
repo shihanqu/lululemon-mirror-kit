@@ -10,6 +10,7 @@
 #   apps/mirrorctl.sh bluetooth [on|off]     show or switch Bluetooth (persists across reboots)
 #   apps/mirrorctl.sh wifi [on|off]          Wi-Fi radio (off cuts the agent off; use over an adb forward only)
 #   apps/mirrorctl.sh usb-adb [off]          plugging in USB: switch the Mac's adb to the mirrors' trusted key (or back)
+#   apps/mirrorctl.sh adb-restart            restart the mirror's adb service (clears a stuck "offline" network adb)
 #   apps/mirrorctl.sh usb-allow [serial]     plugging in USB with your OWN adb key: auto-approves the on-glass prompt (per session)
 #   apps/mirrorctl.sh sleep | wake          screen off (lockNow) / on, via the agent
 #   apps/mirrorctl.sh presence               camera presence JSON (present, motion %, seconds since motion)
@@ -50,11 +51,14 @@ case "$cmd" in
     # The mirrors only trust the Glass Panes project key over USB (its approval is built in; "Always allow"
     # for other keys doesn't stick). 'usb-adb' restarts the Mac's adb with that key; 'usb-adb off' goes back.
     # If you've moved a mirror to your own key, keep it at signing/adb-home/.android/adbkey (local, never
-    # committed): it's loaded first and the project key is added with ADB_VENDOR_KEYS, so both kinds work.
+    # committed). Key ORDER matters: when a mirror can't verify any signature (stock-image mirrors keep no
+    # adb_keys), adb shows it the HOME key, and those mirrors auto-approve only the project key. So the
+    # project key is HOME and your own key rides along in ADB_VENDOR_KEYS; mirrors that persist your key
+    # still verify its signature. (Own key as HOME made every stock-image mirror prompt.)
     adb kill-server >/dev/null 2>&1
     PROJECT_HOME="$ROOT/images/glass-panes-adb-home"; OWN_HOME="$ROOT/signing/adb-home"
     if [ "${1:-on}" = off ]; then adb start-server
-    elif [ -f "$OWN_HOME/.android/adbkey" ]; then HOME="$OWN_HOME" ADB_VENDOR_KEYS="$PROJECT_HOME/.android/adbkey" adb start-server
+    elif [ -f "$OWN_HOME/.android/adbkey" ]; then HOME="$PROJECT_HOME" ADB_VENDOR_KEYS="$OWN_HOME/.android/adbkey" adb start-server
     else HOME="$PROJECT_HOME" adb start-server; fi
     sleep 2; adb devices -l ;;
   usb-allow)
@@ -74,6 +78,7 @@ case "$cmd" in
   wake) c -X POST "$A/wake" ;;
   wifi) case "${1:-}" in on) c -X POST "$A/wifi?on=1";; off) c -X POST "$A/wifi?on=0";; *) c "$A/wifi";; esac ;;
   bluetooth) case "${1:-}" in on) c -X POST "$A/bluetooth?on=1";; off) c -X POST "$A/bluetooth?on=0";; *) c "$A/bluetooth";; esac ;;
+  adb-restart) c -X POST "$A/adb?action=restart" ;;
   stats) c "$D/stats" ;;
   camera) c "$D/camera" ;;
   presence) c "$D/presence" ;;
@@ -86,5 +91,5 @@ case "$cmd" in
     if [ $# -eq 0 ]; then c "$D/config"
     elif [ "$1" = reset ]; then c -X POST "$D/config?action=reset"
     else c -X POST --data "$1" "$D/config"; fi ;;
-  *) sed -n '2,18p' "$0"; exit 2 ;;
+  *) sed -n '2,19p' "$0"; exit 2 ;;
 esac

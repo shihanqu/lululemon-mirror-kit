@@ -267,8 +267,7 @@ final class Stats {
         Section s = new Section("ATTACHED");
         s.add("camera", cam.cameraCount + " " + cam.facing + ", sensor " + cam.sensorOrientation + "°  " + cam.status,
                 "live".equals(cam.status) ? GOOD : BAD);
-        s.add("  preview", cam.previewW + "x" + cam.previewH + " rot " + cam.rotation + "° " + cam.scaleMode
-                + " " + cam.texture.getWidth() + "x" + cam.texture.getHeight());
+        s.add("  preview", cam.previewW + "x" + cam.previewH + " " + cam.scaleMode + (cam.glMode ? ", own layer" : ", in window"));
         long ago = presence.secondsSinceMotion();
         s.add("presence", !"running".equals(presence.state) ? presence.state
                         : (presence.present ? "YES" : "no one") + String.format(Locale.US, "  motion %.0f%%", presence.motionPercent)
@@ -310,9 +309,10 @@ final class Stats {
     }
 
     private String autoSleepLine() {
-        double after = dev.mirror.debug.Config.load(ctx).optDouble("sleepAfterSec", 0);
+        org.json.JSONObject conf = dev.mirror.debug.Config.load(ctx);
+        double after = conf.optDouble("sleepAfterSec", 0);
         if (after <= 0) return "off";
-        if (dev.mirror.debug.Config.load(ctx).optBoolean("sleepPauseOnUsb", true) && SleepState.usbHostConnected()) {
+        if (conf.optBoolean("sleepPauseOnUsb", true) && SleepState.usbHostConnected()) {
             return "paused: USB connected  (" + SleepState.sleeps + "/" + SleepState.wakes + ")";
         }
         long left = Math.max(0, Math.round(after) - Math.max(0, presence.secondsSinceMotion()));
@@ -346,8 +346,8 @@ final class Stats {
         s.add("GPU", (gpu == null ? "?" : (Long.parseLong(gpu.trim()) / 1_000_000) + " MHz") + gpuBusy);
         s.add("UI", String.format(Locale.US, "%.0f fps  jank %d/s", uiFps, uiJank), uiFps >= 50 ? GOOD : uiFps >= 25 ? WARN : BAD);
         s.add("camera", String.format(Locale.US, "%.1f fps  %d frames", cam.fps, cam.frames), cam.fps >= 24 ? GOOD : cam.fps > 0 ? WARN : BAD);
-        s.add("mic", String.format(Locale.US, "%.0f reads/s  %d samples", mic.callbacksPerSec, mic.samplesRead),
-                mic.callbacksPerSec > 0 ? GOOD : BAD);
+        s.add("mic", String.format(Locale.US, "%.0f reads/s  wave %.0f fps", mic.callbacksPerSec, mic.drawFps),
+                mic.callbacksPerSec <= 0 ? BAD : mic.drawFps >= 55 ? GOOD : WARN);
         Runtime rt = Runtime.getRuntime();
         s.add("app mem", "java " + mb(rt.totalMemory() - rt.freeMemory()) + "  native " + mb(Debug.getNativeHeapAllocatedSize()));
         s.add("uptime", dur(SystemClock.elapsedRealtime() / 1000) + "  app " + dur((SystemClock.elapsedRealtime() - appStart) / 1000));
@@ -422,7 +422,7 @@ final class Stats {
     }
 
     static String read(String path) {
-        try (BufferedReader r = new BufferedReader(new FileReader(path))) {
+        try (BufferedReader r = new BufferedReader(new FileReader(path), 256)) { // one short line; skip the 8 KB default
             String l = r.readLine();
             return l == null ? null : l.trim();
         } catch (Exception e) {

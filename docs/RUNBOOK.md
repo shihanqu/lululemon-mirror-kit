@@ -71,7 +71,7 @@ scripts/provision.sh apps <ip> "Mirror 2"
 ```
 
 - Deploys the debug screen through the agent (silent install), makes it Home, sets name and timezone, and turns Bluetooth on.
-- **Expected:** camera `live` (`1280x720 rot 90° crop 720x960`), mic `live`, presence running.
+- **Expected:** camera `live` (`1280x720 crop, own layer`), mic `live`, presence running.
 
 ## 5. Final check (no USB)
 
@@ -97,7 +97,9 @@ MIRROR_HOST=<ip> apps/mirrorctl.sh deploy debug
 | Camera "Fail to connect to camera service" / error 100 right after a restart or wake | Camera service restarting | Auto-retries; live again within about 10 s |
 | Sideways camera after a cold boot | App started while the display was still landscape | Fixed: the activity is recreated on rotation |
 | Prompt returns after every auto-sleep wake while USB is plugged in | A wake resets USB, so adb re-authenticates | Auto-sleep pauses while USB is connected (`sleepPauseOnUsb`) |
-| Camera only ~11–14 fps | This image's camera stack, at every size | None. 1280×720 is the widest field of view; 4:3 sizes crop; 800×480, 480×360 and 160×120 deliver no frames |
+| Camera shows well under 28 fps | The app's own drawing is starving the preview; the sensor itself runs at 30 fps | Fixed in the debug app. In your own app, keep per-frame drawing cheap (batch draw calls) |
+| Some preview sizes show nothing | 800×480, 480×360 and 160×120 deliver no frames | Use 1280×720 (widest field of view) or 1920×1080; 4:3 sizes crop |
+| Network adb shows `offline` or `failed to connect` | The mirror's adb service serves one connection at a time, and a dead one (computer slept, adb killed) blocks new ones | `apps/mirrorctl.sh adb-restart` (the agent switches debugging off and on), then `adb connect` again |
 | On-device helper job never runs | It's killed when the adb shell exits before `setsid` detaches | Launch with `setsid nohup … & sleep 1` (already done in `usb-allow`) |
 | Clock shows UTC | Stock image | The debug app's `timezone` setting; `provision.sh apps` uses your computer's |
 

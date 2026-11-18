@@ -9,20 +9,24 @@ import android.view.TextureView;
 import org.json.JSONObject;
 
 /**
- * Presence from the camera with almost no memory (~27 KB): a few times a second the on-screen camera
- * TextureView is scaled down by the GPU into one reused 48x64 bitmap, averaged in 4x4 blocks into a
- * 12x16 brightness grid, and compared with the previous grid. (Scaling straight to 12x16 point-samples
- * the frame and is too noisy in a dark room.) No extra camera stream, no preview-callback buffers,
- * no per-look allocation, nothing stored or sent. Same idea as Glass Panes' detector:
- * a whole-room brightness shift is removed first, then a look counts as motion if enough cells
- * changed; "present" means motion within the hold time. Reads the full frame, not the on-screen crop.
+ * Presence from the camera with almost no memory (about 30 KB): a few times a second the current frame is
+ * scaled down by the GPU to 48x64, averaged in 4x4 blocks into a 12x16 brightness grid, and compared with the
+ * previous grid. (Scaling straight to 12x16 point-samples the frame and is too noisy in a dark room.)
+ * Same idea as Glass Panes' detector: a whole-room brightness shift is removed first, then a look counts as
+ * motion if enough cells changed; "present" means motion within the hold time. No extra camera stream, no
+ * preview-callback buffers, no per-look allocation, nothing stored or sent. Reads the full frame, not the
+ * on-screen crop.
+ *
+ * The 48x64 copy comes from the camera layer's own GPU pass (onPixels), or in texture mode from
+ * TextureView.getBitmap on a timer.
  */
 final class Presence {
     private static final int GW = 12, GH = 16; // portrait grid: 192 cells
     private static final int AVG = 4;          // each cell averages AVG x AVG captured pixels
     private static final int CW = GW * AVG, CH = GH * AVG; // 48x64 capture
 
-    private final TextureView source;
+    private TextureView source; // texture mode; null = frame mode
+    private String gridDesc = "";
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final int[] pixels = new int[CW * CH];
     private int[] prev = new int[GW * GH], cur = new int[GW * GH];
@@ -43,7 +47,8 @@ final class Presence {
     volatile long looks;
     volatile String state = "off";
 
-    Presence(TextureView source) {
+    /** Texture mode: poll this TextureView on a timer. Without it, looks arrive through onPixels. */
+    void setTexture(TextureView source) {
         this.source = source;
     }
 
@@ -62,7 +67,7 @@ final class Presence {
         streak = 0;
         lastMotionAt = SystemClock.elapsedRealtime(); // seed: just seen
         state = enabled ? "starting" : "off";
-        if (enabled) ui.postDelayed(look, periodMs);
+        if (enabled && source != null) ui.postDelayed(look, periodMs);
     }
 
     void stop() {
@@ -82,6 +87,32 @@ final class Presence {
             ui.postDelayed(this, periodMs);
         }
     };
+
+    /**
+     * GL mode: one look from a 48x64 RGBA copy of the frame that the camera layer's GPU pass produced.
+     * Runs on that layer's render thread.
+     */
+    void onPixels(java.nio.ByteBuffer rgba, int w, int h) {
+        if (!enabled || "off".equals(state) || source != null || w != CW || h != CH) return;
+        try {
+            for (int gy = 0; gy < GH; gy++) {
+                for (int gx = 0; gx < GW; gx++) {
+                    int sum = 0;
+                    for (int y = gy * AVG; y < (gy + 1) * AVG; y++) {
+                        for (int x = gx * AVG; x < (gx + 1) * AVG; x++) {
+                            int i = (y * CW + x) * 4;
+                            sum += (77 * (rgba.get(i) & 255) + 150 * (rgba.get(i + 1) & 255) + 29 * (rgba.get(i + 2) & 255)) >> 8; // luma
+                        }
+                    }
+                    cur[gy * GW + gx] = sum / (AVG * AVG);
+                }
+            }
+            gridDesc = GW + "x" + GH + " from " + CW + "x" + CH + " (GPU readback)";
+            analyze(SystemClock.elapsedRealtime());
+        } catch (Throwable t) {
+            state = "error: " + t.getMessage();
+        }
+    }
 
     private void lookOnce() {
         long now = SystemClock.elapsedRealtime();
@@ -104,6 +135,12 @@ final class Presence {
                 cur[gy * GW + gx] = sum / (AVG * AVG);
             }
         }
+        gridDesc = GW + "x" + GH + " from " + CW + "x" + CH;
+        analyze(now);
+    }
+
+    /** Compares the grid in cur with the previous one and updates the presence state. */
+    private void analyze(long now) {
         looks++;
         if (havePrev) {
             int shift = 0;
@@ -136,7 +173,7 @@ final class Presence {
                 .put("secondsSinceMotion", secondsSinceMotion())
                 .put("state", state)
                 .put("looks", looks)
-                .put("grid", GW + "x" + GH + " from " + CW + "x" + CH)
+                .put("grid", gridDesc)
                 .put("confirm", confirm)
                 .put("periodMs", periodMs)
                 .put("threshold", threshold)

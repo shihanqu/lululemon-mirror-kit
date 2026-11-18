@@ -135,6 +135,8 @@ public class AgentService extends Service {
                 return MiniHttp.Response.json(wifi(r.method.equals("POST") ? r.param("on", "") : ""));
             case "/bluetooth":
                 return MiniHttp.Response.json(bluetooth(r.method.equals("POST") ? r.param("on", "") : ""));
+            case "/adb":
+                return MiniHttp.Response.json(adb(r.method.equals("POST") ? r.param("action", "") : ""));
             case "/launch":
                 if (!r.method.equals("POST")) return MiniHttp.Response.text(400, "POST");
                 return MiniHttp.Response.json(launchDebug());
@@ -267,6 +269,30 @@ public class AgentService extends Service {
                 : st == WifiManager.WIFI_STATE_ENABLING ? "enabling" : st == WifiManager.WIFI_STATE_DISABLING ? "disabling" : "unknown");
         r.put("connected", wm.getConnectionInfo() != null && wm.getConnectionInfo().getNetworkId() != -1);
         return r;
+    }
+
+    /**
+     * GET: whether debugging (adb) is enabled. POST ?action=restart: switch it off and on again, which restarts
+     * the device's adb service. That clears a dead network adb connection (the service serves one at a time, so
+     * a connection whose computer went to sleep blocks every new one).
+     */
+    private JSONObject adb(String action) throws Exception {
+        JSONObject r = new JSONObject();
+        if ("restart".equals(action)) {
+            if (!isOwner()) return r.put("ok", false).put("error", "agent is not device owner");
+            DevicePolicyManager d = dpm();
+            ComponentName admin = AdminReceiver.component(this);
+            try {
+                d.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, "0");
+                Thread.sleep(1500);
+            } finally {
+                d.setGlobalSetting(admin, Settings.Global.ADB_ENABLED, "1"); // never leave it off
+            }
+            RingLog.add("agent: adb restarted on request");
+            r.put("restarted", true);
+        }
+        return r.put("ok", true).put("adbEnabled",
+                Settings.Global.getInt(getContentResolver(), Settings.Global.ADB_ENABLED, 0) == 1);
     }
 
     /** GET: Bluetooth state. POST ?on=1|0: switch it (the state persists across reboots). */
