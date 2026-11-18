@@ -77,6 +77,7 @@ final class Stats {
     }
 
     private final Context ctx;
+    private final boolean hideNet; // config hideNetwork: keep network names and addresses off the screen
     private final CameraPanel cam;
     private final MicPanel mic;
     private final Bench bench;
@@ -97,6 +98,7 @@ final class Stats {
     private float cpuUsage;
 
     Stats(Context ctx, CameraPanel cam, MicPanel mic, Bench bench, SoundBoard sounds, Presence presence) {
+        this.hideNet = dev.mirror.debug.Config.load(ctx).optBoolean("hideNetwork", false);
         this.sounds = sounds;
         this.presence = presence;
         this.ctx = ctx.getApplicationContext();
@@ -193,13 +195,13 @@ final class Stats {
             s.add("Wi-Fi", "on, not connected", WARN);
         } else {
             String ssid = wi.getSSID() == null ? "?" : wi.getSSID().replace("\"", "");
-            s.add("Wi-Fi", ssid, GOOD);
-            s.add("  IP", ip(wi.getIpAddress()));
+            s.add("Wi-Fi", hideNet ? "connected (name hidden)" : ssid, GOOD);
+            s.add("  IP", hideNet ? "(hidden)" : ip(wi.getIpAddress()), hideNet ? DIM : NORMAL);
             int rssi = wi.getRssi();
             s.add("  signal", rssi + " dBm  " + wi.getLinkSpeed() + " Mbps  " + (wi.getFrequency() > 4000 ? "5" : "2.4") + " GHz",
                     rssi > -60 ? GOOD : rssi > -75 ? NORMAL : WARN);
         }
-        s.add("  gateway", probeGw, probeGwLevel);
+        s.add("  gateway", hideNet && probeGw.indexOf(' ') > 0 ? probeGw.substring(probeGw.indexOf(' ') + 1) : probeGw, probeGwLevel);
         s.add("  internet", probeInet, probeInetLevel);
         s.add("  DNS", probeDns, probeDnsLevel);
 
@@ -239,7 +241,7 @@ final class Stats {
                 int i = 0;
                 for (BluetoothDevice d : bonded) {
                     if (i++ > 0) b.append(", ");
-                    b.append(d.getName());
+                    b.append(hideNet ? "device " + i : d.getName());
                 }
             }
             s.add("Bluetooth", b.toString(), GOOD);

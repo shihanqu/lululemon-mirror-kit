@@ -2,6 +2,11 @@
 
 Turn a retired lululemon Studio Mirror (Qualcomm board) into a Wi-Fi-managed Android device running your own apps. The stock software is replaced by a community Android 6 image, and a tiny "agent" app becomes device owner so everything afterwards happens over Wi-Fi. A debug/benchmark screen shows camera, microphone, presence and hardware status.
 
+<p align="center">
+  <img src="docs/debug-screen.png" width="360" alt="The debug Home screen: live camera preview, microphone waveform, and columns of connection, hardware and performance readings">
+</p>
+<p align="center"><em>The debug Home screen, as captured from a mirror over Wi-Fi (network details hidden with <code>hideNetwork</code>).</em></p>
+
 **About 10 minutes per mirror:** fastboot → flash → first boot → apps. No soldering and no board swap.
 
 > **Irreversible:** flashing permanently removes the lululemon software, and the locked bootloader refuses reads, so no backup is possible. Do this only on hardware you own and no longer want to use as a lululemon Mirror. Opening the case exposes mains voltage.

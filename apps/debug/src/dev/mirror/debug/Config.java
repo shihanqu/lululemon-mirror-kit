@@ -35,6 +35,7 @@ final class Config {
             d.put("sampleRate", 16000);
             d.put("textPx", 21);
             d.put("shotApplyMatrix", true);
+            d.put("hideNetwork", false);    // true: Wi-Fi name, addresses and paired-device names are not shown (for screenshots you share)
             d.put("benchOnStart", true);    // run the benchmark once per app start (not on every config change)
             d.put("waveFps", 60);           // waveform layer redraws per second: 60 (every display refresh) or 30
             d.put("camLayer", "gl");        // gl = camera on its own display layer (small GPU pass) | texture = drawn inside the app window

@@ -61,6 +61,8 @@ apps/mirrorctl.sh status
 apps/mirrorctl.sh bluetooth on
 ```
 
+For a screenshot you can share, set `{"hideNetwork":true}` first: the Wi-Fi name, addresses and paired-device names are then left off the screen.
+
 Run `apps/mirrorctl.sh` with no arguments for the full list. Config keys and their defaults are in `apps/debug/src/dev/mirror/debug/Config.java`. Unknown keys are rejected, and `config reset` restores the defaults.
 
 ## Build requirements
