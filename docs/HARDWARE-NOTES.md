@@ -57,6 +57,5 @@ The replacement image keeps the original boot image, so the kernel after flashin
 
 - **Power:** Android reports AC power while the stock USB is attached early in boot, USB while a cable is connected, and no source otherwise. Keep the screen on from the app; don't rely on "stay awake while plugged in".
 - **USB host:** with the micro-USB cable out, a USB host device `0424:7500` (LAN7500 USB Ethernet) appears, probably the wired Ethernet port.
-- **Network adb:** it can't be made persistent. `service.adb.tcp.port=-1` is set from the locked boot image, and `ro.debuggable=0` means no root. That's why this kit uses a device-owner agent over HTTP instead.
 - **Screen off:** `lockNow()` (device owner) makes the panel fully dark on the replacement image, while Wi-Fi and the agent stay reachable.
 - **`svc wifi enable`:** refused for the shell user (no CHANGE_WIFI_STATE).

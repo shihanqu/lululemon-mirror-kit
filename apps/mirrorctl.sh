@@ -49,8 +49,13 @@ case "$cmd" in
   usb-adb)
     # The mirrors only trust the Glass Panes project key over USB (its approval is built in; "Always allow"
     # for other keys doesn't stick). 'usb-adb' restarts the Mac's adb with that key; 'usb-adb off' goes back.
+    # If you've moved a mirror to your own key, keep it at signing/adb-home/.android/adbkey (local, never
+    # committed): it's loaded first and the project key is added with ADB_VENDOR_KEYS, so both kinds work.
     adb kill-server >/dev/null 2>&1
-    if [ "${1:-on}" = off ]; then adb start-server; else HOME="$ROOT/images/glass-panes-adb-home" adb start-server; fi
+    PROJECT_HOME="$ROOT/images/glass-panes-adb-home"; OWN_HOME="$ROOT/signing/adb-home"
+    if [ "${1:-on}" = off ]; then adb start-server
+    elif [ -f "$OWN_HOME/.android/adbkey" ]; then HOME="$OWN_HOME" ADB_VENDOR_KEYS="$PROJECT_HOME/.android/adbkey" adb start-server
+    else HOME="$PROJECT_HOME" adb start-server; fi
     sleep 2; adb devices -l ;;
   usb-allow)
     # Lets the Mac's OWN adb key in for this USB session: connect with the project key, start an on-device
