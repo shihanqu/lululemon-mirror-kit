@@ -8,6 +8,7 @@
 !/docs/
 !/scripts/
 !/tools/
+!/debian/
 
 # Inside allowed folders: experiments, third-party material and generated files stay local.
 /apps/thermal/
