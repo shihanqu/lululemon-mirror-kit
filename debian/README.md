@@ -1,6 +1,6 @@
 # Debian/Linux-specific kit scripts
 
-These four scripts are **Debian/Linux-specific** (Ubuntu/Pop!_OS) variants of the
+These five scripts are **Debian/Linux-specific** (Ubuntu/Pop!_OS) variants of the
 kit's macOS-targeted scripts. Use them on Debian hosts; they are not required on macOS.
 
 | Script | Purpose | What it differs from the upstream version |
@@ -9,6 +9,7 @@ kit's macOS-targeted scripts. Use them on Debian hosts; they are not required on
 | `get-sdk.sh` | Download Android SDK packages for the build | Selects the Linux build-tools zip (`build-tools_r35_linux.zip`) instead of the macOS zip; unwraps and places the packages correctly. |
 | `get-images.sh` | Download + verify the replacement images and project ADB key | Uses `md5sum` (Linux) instead of BSD `md5` for the fingerprint check. |
 | `init-signing.sh` | Create local signing key + token | Generates secrets via `python3 secrets` instead of `tr | head` (SIGPIPE under `set -o pipefail`). |
+| `install-udev.sh` | Install a udev rule so `fastboot` can access the 18d1:d00d device | Writes `/etc/udev/rules.d/50-android-fastboot.rules` (needs sudo), reloads/triggers udev, then verifies with `fastboot devices`. Requires the user to be in the `plugdev` group. |
 
 Usage (from the kit root): copy these into place or run this folder directly;
 `build.sh` and `init-signing.sh` use `ROOT` relative to the script location, so
