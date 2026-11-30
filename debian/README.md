@@ -11,6 +11,14 @@ kit's macOS-targeted scripts. Use them on Debian hosts; they are not required on
 | `init-signing.sh` | Create local signing key + token | Generates secrets via `python3 secrets` instead of `tr | head` (SIGPIPE under `set -o pipefail`). |
 | `install-udev.sh` | Install a udev rule so `fastboot` can access the 18d1:d00d device | Writes `/etc/udev/rules.d/50-android-fastboot.rules` (needs sudo) covering 18d1:d00d (fastboot), 05c6:9091 (post-flash composite) and 05c6:9039 (stock booted), reloads/triggers udev, then verifies with `fastboot devices`. Requires the user to be in the `plugdev` group. Note: if the script is run via `sudo`, the check and the final `fastboot devices` run as root — granting root access does not grant the regular user access. Run `sudo bash debian/install-udev.sh` only if you understand this, or run it as the regular user after `sudo usermod -aG plugdev <you>` + logout/in. |
 
+## Host dependencies (Debian)
+
+Beyond the scripts in this folder, the kit also needs on the host:
+
+- `adb` / `fastboot` (Android platform tools)
+- `scrcpy` — opens the mirror's screen during `firstboot` so you can join your Wi-Fi by hand (`apt-get install scrcpy`). Without it the firstboot script exits cleanly but the mirror's Wi-Fi can't be joined from the screen; you'd have to enter the Wi-Fi by hand on the glass.
+- A JDK (e.g. `openjdk-21-jdk`) and the SDK pieces from `get-sdk.sh`
+
 Usage (from the kit root): copy these into place or run this folder directly;
 `build.sh` and `init-signing.sh` use `ROOT` relative to the script location, so
 placing them in the kit tree (or invoking with matching layout) is required.
