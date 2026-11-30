@@ -80,7 +80,7 @@ firstboot)
   echo "driver=$(A getprop wlan.driver.status)  MAC=$(A cat /sys/class/net/wlan0/address)"
   A am start -a android.settings.WIFI_SETTINGS >/dev/null
   say "Join your Wi-Fi in the scrcpy window (it shows the mirror's screen), then close it."
-  if command -v scrcpy >/dev/null; then scrcpy -s "$S" --max-size 1280 --window-title "$S" --no-audio >/dev/null 2>&1 || true; fi
+  if command -v scrcpy >/dev/null; then scrcpy -s "$S" --max-size 1280 --window-title "$S" >/dev/null 2>&1 || true; fi
   ip="$(A ip -4 addr show wlan0 | grep -o 'inet [0-9.]*' | cut -d' ' -f2)"
   if [ -n "$ip" ]; then echo "mirror IP: $ip   Next: scripts/provision.sh apps $ip \"<name>\""; else echo "not on Wi-Fi yet: join it, then read the IP with: adb -s $S shell ip -4 addr show wlan0"; fi
   ;;
