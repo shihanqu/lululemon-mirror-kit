@@ -36,7 +36,7 @@ flash)
   fastboot devices | grep -q "^$S" || die "$S is not in fastboot"
   [ "$(fastboot -s "$S" getvar product 2>&1 | awk -F': ' '/^product:/{print $2}')" = MSM8916 ] || die "not an MSM8916 board"
   for v in "partition-size:system 0x4cccd000" "partition-size:userdata 0x14cccd000"; do
-    set -- $v; got="$(fastboot -s "$S" getvar "$1" 2>&1 | awk -F': ' -v k="$1" '$1==k{print $2}')"
+    set -- $v; got="$(fastboot -s "$S" getvar "$1" 2>&1 | awk -F': ' -v k="$1" '$1==k{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}')"
     [ "$got" = "$2" ] || die "$1 is '$got', expected $2: stop, this board differs"
   done
   "$ROOT/scripts/get-images.sh" >/dev/null || die "images missing or unverified: run scripts/get-images.sh"
