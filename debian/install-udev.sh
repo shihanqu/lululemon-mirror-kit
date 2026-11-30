@@ -4,8 +4,14 @@
 # Installs a udev rule so `fastboot` (and `adb`) can access the Qualcomm board's
 # fastboot device (vendor 18d1:d00d) without sudo. The script is safe to re-run.
 #
-# It needs sudo once (to write the rule). The installed rule grants access to the
-# plugdev group, so the user running it must be a member of that group.
+# Two ways to run it:
+#   (a) normal user: you must be a member of plugdev (sudo usermod -aG plugdev <you>,
+#       then log out/in). The script uses sudo only for the rule write + udevadm.
+#   (b) root / sudo: run via sudo if you don't want the user in plugdev (e.g.
+#       sudo usermod -aG plugdev root, newgrp plugdev, sudo bash debian/install-udev.sh).
+#       Note this only affects the script's verification step — it does not grant
+#       the regular user fastboot access; for that the regular user still needs
+#       plugdev membership.
 set -euo pipefail
 
 RULE_FILE="/etc/udev/rules.d/50-android-fastboot.rules"
