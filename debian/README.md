@@ -11,6 +11,28 @@ kit's macOS-targeted scripts. Use them on Debian hosts; they are not required on
 | `init-signing.sh` | Create local signing key + token | Generates secrets via `python3 secrets` instead of `tr | head` (SIGPIPE under `set -o pipefail`). |
 | `install-udev.sh` | Install a udev rule so `fastboot` can access the 18d1:d00d device | Writes `/etc/udev/rules.d/50-android-fastboot.rules` (needs sudo) covering 18d1:d00d (fastboot), 05c6:9091 (post-flash composite) and 05c6:9039 (stock booted), reloads/triggers udev, then verifies with `fastboot devices`. Requires the user to be in the `plugdev` group. Note: if the script is run via `sudo`, the check and the final `fastboot devices` run as root — granting root access does not grant the regular user access. Run `sudo bash debian/install-udev.sh` only if you understand this, or run it as the regular user after `sudo usermod -aG plugdev <you>` + logout/in. |
 
+## Linux quickstart
+
+The main kit docs (`README.md`, `docs/RUNBOOK.md`) reference the upstream
+macOS-targeted scripts. **On a Debian host, use these `debian/` variants instead** —
+the upstream `apps/build.sh` will not build on Linux (Homebrew JDK path, BSD `stat`).
+
+```bash
+# Host deps (Debian/Ubuntu/Pop!_OS)
+sudo apt-get install -y --no-install-recommends openjdk-21-jdk adb fastboot scrcpy python3
+sudo usermod -aG plugdev <you>   # then logout/in (or newgrp plugdev)
+
+# From the kit root:
+sudo bash debian/install-udev.sh   # one-time; grant plugdev access to the board
+bash debian/init-signing.sh        # creates signing/ (local only)
+bash debian/get-sdk.sh --accept-license
+bash debian/get-images.sh          # downloads + verifies images (~1 GB)
+bash debian/build.sh agent debug  # builds build/agent/agent.apk + build/debug/debug.apk
+```
+
+Then the usual provisioning flow applies (`scripts/provision.sh` — the
+`linux-debian-scripts` branch carries the two small `provision.sh` fixes).
+
 ## Host dependencies (Debian)
 
 Beyond the scripts in this folder, the kit also needs on the host:
