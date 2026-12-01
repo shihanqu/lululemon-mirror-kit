@@ -36,7 +36,7 @@ flash)
   fastboot devices | grep -q "^$S" || die "$S is not in fastboot"
   [ "$(fastboot -s "$S" getvar product 2>&1 | awk -F': ' '/^product:/{print $2}')" = MSM8916 ] || die "not an MSM8916 board"
   for v in "partition-size:system 0x4cccd000" "partition-size:userdata 0x14cccd000"; do
-    set -- $v; got="$(fastboot -s "$S" getvar "$1" 2>&1 | awk -F': ' -v k="$1" '$1==k{print $2}')"
+    set -- $v; got="$(fastboot -s "$S" getvar "$1" 2>&1 | awk -F': ' -v k="$1" '$1==k{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $2); print $2}')"
     [ "$got" = "$2" ] || die "$1 is '$got', expected $2: stop, this board differs"
   done
   "$ROOT/scripts/get-images.sh" >/dev/null || die "images missing or unverified: run scripts/get-images.sh"
@@ -80,7 +80,7 @@ firstboot)
   echo "driver=$(A getprop wlan.driver.status)  MAC=$(A cat /sys/class/net/wlan0/address)"
   A am start -a android.settings.WIFI_SETTINGS >/dev/null
   say "Join your Wi-Fi in the scrcpy window (it shows the mirror's screen), then close it."
-  if command -v scrcpy >/dev/null; then scrcpy -s "$S" --max-size 1280 --window-title "$S" --no-audio >/dev/null 2>&1 || true; fi
+  if command -v scrcpy >/dev/null; then scrcpy -s "$S" --max-size 1280 --window-title "$S" >/dev/null 2>&1 || true; fi
   ip="$(A ip -4 addr show wlan0 | grep -o 'inet [0-9.]*' | cut -d' ' -f2)"
   if [ -n "$ip" ]; then echo "mirror IP: $ip   Next: scripts/provision.sh apps $ip \"<name>\""; else echo "not on Wi-Fi yet: join it, then read the IP with: adb -s $S shell ip -4 addr show wlan0"; fi
   ;;
