@@ -2,9 +2,12 @@
 
 These are community findings plus what was measured on three Qualcomm units. Most procedures upstream were verified on one unit each, so treat claims accordingly.
 
+**NXP Gen 2:** the Linux path, backup checks and kiosk fixes are in
+[NXP-MIRROR-V1.1-LINUX.md](NXP-MIRROR-V1.1-LINUX.md).
+
 ## Two controller generations
 
-| | Qualcomm (this kit) | NXP (not covered) |
+| | Qualcomm (this kit) | NXP (separate guide) |
 |---|---|---|
 | Back sticker | FCC ID `2AOSD-RLSYM1R0` | "Contains: FCC ID `VPYLBEE5HY1MW`" |
 | Main board | `MIR63A0-00-P1` / `PCA#500240` RevPxx | "Mirror v1.1" |

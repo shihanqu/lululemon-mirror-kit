@@ -37,7 +37,7 @@ Independent project, not affiliated with lululemon, Mirror/Curiouser Products or
 
 - **Board:** Qualcomm MSM8916 (the back sticker reads FCC ID `2AOSD-RLSYM1R0`; the main-board label reads `MIR63A0-00-P1`).
   - Proven on RevP20 and RevP21; community reports also cover RevP18 and RevP19.
-  - The later NXP board ("Contains FCC ID `VPYLBEE5HY1MW`") is **not** covered; see [docs/HARDWARE-NOTES.md](docs/HARDWARE-NOTES.md).
+  - The later NXP board ("Contains FCC ID `VPYLBEE5HY1MW`") uses a separate Linux path; see [docs/NXP-MIRROR-V1.1-LINUX.md](docs/NXP-MIRROR-V1.1-LINUX.md).
 - **Computer:** a Mac (Linux likely works with small changes) with Homebrew `android-platform-tools`, `openjdk@21` and `scrcpy`, plus Python 3.
 - **Cable:** a micro-USB **data** cable. Many cables only charge.
 
