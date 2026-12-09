@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIRROR debug</title>
+<style>
+  :root {
+    --bg: #08090b; --panel: #111317; --edge: #1d2128; --text: #e6e9ee;
+    --dim: #7c838f; --good: #5ee08a; --warn: #e8c45a; --bad: #ef6b6b; --accent: #6cb6ff;
+    --mono: "DejaVu Sans Mono", "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: system-ui, "DejaVu Sans", sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: 2.2vh 2.4vw 1.2vh; gap: 1.4vh; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 2vw; }
+  h1 { margin: 0; font-size: 3.2vh; letter-spacing: .18em; font-weight: 650; }
+  #meta { color: var(--dim); font-size: 1.9vh; font-family: var(--mono); text-align: right; }
+  #grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr;
+    gap: 1.4vh 1.4vw; min-height: 0; }
+  section { background: var(--panel); border: 1px solid var(--edge); border-radius: 1.2vh;
+    padding: 1.2vh 1.4vw; min-height: 0; overflow: hidden; }
+  section h2 { margin: 0 0 .8vh; font-size: 1.75vh; letter-spacing: .16em; color: var(--accent);
+    font-weight: 600; }
+  #CONNECTED { grid-column: 1; grid-row: 1; }
+  #ATTACHED { grid-column: 2; grid-row: 1 / span 2; }
+  #PERFORMANCE { grid-column: 1; grid-row: 2 / span 2; }
+  #controls { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; gap: 1.2vh; }
+  .rows { display: flex; flex-direction: column; gap: .55vh; font-family: var(--mono); font-size: 2vh; }
+  .row { display: flex; justify-content: space-between; gap: 1vw; line-height: 1.25; }
+  .row .k { color: var(--dim); white-space: nowrap; }
+  .row .v { flex: 1; min-width: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .lv1 .v { color: var(--good); } .lv2 .v { color: var(--warn); }
+  .lv3 .v { color: var(--bad); } .lv4 .v { color: var(--dim); }
+  button { background: #1a1f27; color: var(--text); border: 1px solid #2b323d; border-radius: .8vh;
+    padding: 1vh 1vw; font-size: 1.9vh; }
+  button:active { background: #232b36; }
+  #controls .bar { display: flex; align-items: center; gap: 1vw; }
+  #controls label { color: var(--dim); font-size: 1.8vh; font-family: var(--mono); }
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 4vh; }
+  #overlay { position: fixed; inset: 0; background: rgba(4,5,7,.94); display: none;
+    flex-direction: column; padding: 3vh 3vw; gap: 1.5vh; }
+  #overlay.on { display: flex; }
+  #overlay h2 { font-size: 2.4vh; margin: 0; letter-spacing: .12em; }
+  #nets { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .8vh; }
+  .net { display: flex; justify-content: space-between; align-items: center; padding: 1.2vh 1.2vw;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: .8vh; font-family: var(--mono); }
+  .net .sig { color: var(--dim); }
+  #wifiForm { display: flex; flex-wrap: wrap; gap: 1vw; }
+  #wifiForm input { flex: 1 1 34%; min-width: 0; background: #0d1014; color: var(--text); border: 1px solid #2b323d;
+    border-radius: .8vh; padding: 1.2vh 1vw; font-size: 1.9vh; font-family: var(--mono); }
+  #wifiForm button { flex: 0 0 auto; }
+  #wifiMsg { color: var(--warn); font-family: var(--mono); font-size: 1.7vh; min-height: 2vh; }
+  @media (max-aspect-ratio: 3/4) { body { padding: 1.6vh 2vw; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>MIRROR</h1>
+  <div id="meta"><span id="host">–</span> · <span id="clock">–</span></div>
+</header>
+<div id="grid">
+  <section id="CONNECTED"><h2>CONNECTED</h2><div class="rows"></div></section>
+  <section id="ATTACHED"><h2>ATTACHED</h2><div class="rows"></div></section>
+  <section id="PERFORMANCE"><h2>PERFORMANCE</h2><div class="rows"></div></section>
+  <section id="controls">
+    <div class="bar">
+      <button id="wifiBtn">Wi-Fi</button>
+      <button id="sleepBtn">sleep</button>
+      <button id="wakeBtn">wake</button>
+    </div>
+    <div class="bar">
+      <label for="bright">brightness</label>
+      <input id="bright" type="range" min="0" max="100" value="50">
+      <span id="brightVal" class="v" style="width:6vh;color:var(--dim);font-family:var(--mono)"></span>
+    </div>
+  </section>
+</div>
+<div id="overlay">
+  <h2>WI-FI</h2>
+  <div id="wifiMsg"></div>
+  <div id="nets"></div>
+  <div id="wifiForm">
+    <input id="ssid" placeholder="SSID" autocomplete="off" spellcheck="false">
+    <input id="pass" placeholder="password" type="password" autocomplete="off">
+    <button id="connect">connect</button>
+    <button id="rescan">scan</button>
+    <button id="close">close</button>
+  </div>
+</div>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const headers = token ? {"X-Token": token} : {};
+const $ = (id) => document.getElementById(id);
+let brightMax = 100;
+
+function row(line) {
+  const div = document.createElement("div");
+  div.className = "row" + (line.level ? " lv" + line.level : "");
+  const k = document.createElement("span"); k.className = "k"; k.textContent = line.k;
+  const v = document.createElement("span"); v.className = "v"; v.textContent = line.v;
+  div.append(k, v);
+  return div;
+}
+function fill(id, lines) {
+  const box = document.querySelector("#" + id + " .rows");
+  box.replaceChildren(...lines.map(row));
+}
+async function refresh() {
+  try {
+    const r = await fetch("/stats", {headers, cache: "no-store"});
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    for (const s of data.sections) fill(s.title, s.lines);
+    $("host").textContent = data.host;
+    $("clock").textContent = new Date().toLocaleTimeString([], {hour12: false});
+    if (data.brightness) {
+      brightMax = data.brightness.max || 100;
+      $("bright").max = brightMax;
+      if (document.activeElement !== $("bright")) $("bright").value = data.brightness.value;
+      $("brightVal").textContent = data.brightness.value + "/" + brightMax;
+    }
+  } catch (e) {
+    $("clock").textContent = "no service";
+  }
+}
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {...headers, "Content-Type": "application/json"},
+    body: JSON.stringify(body || {})});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+function showWifi(on) { $("overlay").classList.toggle("on", on); if (on) scan(); }
+async function scan() {
+  $("wifiMsg").textContent = "scanning…";
+  try {
+    const data = await (await fetch("/wifi", {headers, cache: "no-store"})).json();
+    const list = data.networks || [];
+    $("nets").replaceChildren(...list.map(n => {
+      const div = document.createElement("div"); div.className = "net";
+      const name = document.createElement("span"); name.textContent = n.ssid + (n.active ? "  ✓" : "");
+      const sig = document.createElement("span"); sig.className = "sig";
+      sig.textContent = n.signal + "%  " + n.security;
+      const btn = document.createElement("button"); btn.textContent = "use";
+      btn.onclick = () => { $("ssid").value = n.ssid; $("pass").focus(); };
+      div.append(name, sig, btn);
+      return div;
+    }));
+    $("wifiMsg").textContent = list.length ? "" : "no networks";
+  } catch (e) { $("wifiMsg").textContent = String(e); }
+}
+$("wifiBtn").onclick = () => showWifi(true);
+$("close").onclick = () => showWifi(false);
+$("rescan").onclick = scan;
+$("connect").onclick = async () => {
+  $("wifiMsg").textContent = "connecting…";
+  try { await post("/wifi/connect", {ssid: $("ssid").value, password: $("pass").value});
+    $("wifiMsg").textContent = "connected"; setTimeout(() => showWifi(false), 1200);
+  } catch (e) { $("wifiMsg").textContent = String(e); }
+};
+$("bright").oninput = () => { $("brightVal").textContent = $("bright").value + "/" + brightMax; };
+$("bright").onchange = () => post("/brightness", {value: Number($("bright").value)}).catch(() => {});
+$("sleepBtn").onclick = () => post("/sleep").catch(() => {});
+$("wakeBtn").onclick = () => post("/wake").catch(() => {});
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

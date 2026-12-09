@@ -1,0 +1,22 @@
+[Unit]
+Description=MIRROR debug screen (Cage + Chromium kiosk)
+After=mirror-debug.service systemd-user-sessions.service screen-off.service
+Wants=mirror-debug.service network-online.target
+Conflicts=kiosk.service getty@tty2.service
+
+[Service]
+User=mirror
+PAMName=login
+TTYPath=/dev/tty2
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+# Backlight: root-only sysfs write, then drop to the mirror user for Cage.
+ExecStartPre=+/bin/sh -c 'test "$(cat /sys/class/tty/tty0/active)" = tty2 || /usr/bin/chvt 2; test -w /sys/class/backlight/backlight/brightness && echo 50 > /sys/class/backlight/backlight/brightness || true'
+ExecStart=/usr/bin/cage -- /bin/sh -c 'for i in $(seq 1 40); do wlr-randr --output LVDS-1 --transform 90 && break; sleep 0.5; done & exec /usr/bin/chromium --ozone-platform=wayland --kiosk --no-first-run --disable-session-crashed-bubble --autoplay-policy=no-user-gesture-required http://127.0.0.1:8687/'
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical.target

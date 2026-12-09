@@ -1,0 +1,17 @@
+[Unit]
+Description=MIRROR debug status service
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/mirror-debug/mirror_debug.py --bind 127.0.0.1 --port 8687
+Restart=always
+RestartSec=2
+# Backlight writes and nmcli need root on LemonadeMirror.
+User=root
+Environment=MIRROR_DEBUG_TOKEN_FILE=/etc/mirror-debug/token
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

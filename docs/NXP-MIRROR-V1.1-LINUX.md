@@ -374,9 +374,14 @@ ssh -t mirror@<ip> 'sudo sh ~/linux-debug/install.sh --kiosk'
 
 ### Kiosk pitfalls
 
-- **Cage needs the VT activated.** Without `chvt 2`, Cage stays alive but never
-  starts Chromium. The unit's `ExecStartPre` must run, as root,
-  `/usr/bin/chvt 2` before Cage; `kbd` supplies `chvt`.
+- **Cage needs the VT activated, and tty2 must be free.** Without `chvt 2`,
+  Cage stays alive but never starts Chromium. `getty@tty2.service` can own
+  tty2, show a login prompt and leave the kiosk stuck in `start-pre`; disable
+  that getty and declare `Conflicts=getty@tty2.service` in the kiosk unit.
+  Make the VT switch idempotent, because `chvt 2` can block when tty2 is
+  already active:
+  `ExecStartPre=+/bin/sh -c 'test "$(cat /sys/class/tty/tty0/active)" = tty2 || /usr/bin/chvt 2; ...'`.
+  `kbd` supplies `chvt`.
 - **`screen-off.service` writes brightness 0 at boot.** Order the kiosk after
   it (`After=... screen-off.service`) or the panel ends at 0/100. The working
   unit writes 50 in `ExecStartPre` after the ordering point.
