@@ -382,6 +382,25 @@ ssh -t mirror@<ip> 'sudo sh ~/linux-debug/install.sh --kiosk'
   already active:
   `ExecStartPre=+/bin/sh -c 'test "$(cat /sys/class/tty/tty0/active)" = tty2 || /usr/bin/chvt 2; ...'`.
   `kbd` supplies `chvt`.
+
+#### Symptom: a login field on the panel, kiosk stuck in `start-pre`
+
+This is the `getty@tty2` conflict, not a Chromium or WiFi failure. Confirm and
+clear it:
+
+```sh
+systemctl show kiosk-debug -p ActiveState -p SubState   # activating / start-pre
+systemctl is-active getty@tty2                           # active
+sudo systemctl disable --now getty@tty2.service
+sudo systemctl kill -s KILL --kill-whom=all kiosk-debug
+sudo systemctl start kiosk-debug
+systemctl is-active kiosk-debug; pgrep -c chromium      # active; >1
+```
+
+A plain `systemctl restart` can hang because Cage ignores SIGTERM. Disabling
+`getty@tty2` permanently removes the tty2 console login, which is intended for
+an appliance. The unit also declares `Conflicts=getty@tty2.service`, and
+`install.sh --kiosk` disables the getty, so a reinstall does not reintroduce it.
 - **`screen-off.service` writes brightness 0 at boot.** Order the kiosk after
   it (`After=... screen-off.service`) or the panel ends at 0/100. The working
   unit writes 50 in `ExecStartPre` after the ordering point.
